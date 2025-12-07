@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>鲁迅知识图谱 · 墨痕与足迹（1881–1936）</title>
+  <!-- 使用本地 Leaflet CSS -->
+  <link rel="stylesheet" href="leaflet.css" />
+  <style>
+    /* ========== 全局鲁迅美学 ========== */
+    body {
+      font-family: "SimSun", "Songti SC", "Times New Roman", serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f9f7f2;
+      background-image:
+        radial-gradient(circle at 10% 20%, rgba(0,0,0,0.02) 0%, transparent 20%),
+        radial-gradient(circle at 90% 80%, rgba(197, 48, 48, 0.03) 0%, transparent 25%);
+      color: #2d3748;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    #particles {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* 鲁迅头像区 */
+    #lu-xun-portrait {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      width: 100px;
+      height: 120px;
+      z-index: 10;
+    }
+    #lu-xun-portrait img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: 2px solid #c53030;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+      filter: grayscale(30%) contrast(1.1);
+    }
+
+    h1 {
+      text-align: center;
+      color: #0a0a0a;
+      margin: 30px 0 10px;
+      font-size: 32px;
+      letter-spacing: 3px;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.05);
+      font-weight: normal;
+    }
+    .subtitle {
+      text-align: center;
+      color: #718096;
+      margin-bottom: 25px;
+      font-size: 14px;
+      font-family: "Microsoft YaHei", sans-serif;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 25px;
+      margin-bottom: 25px;
+      flex-wrap: wrap;
+      padding: 0 20px;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255,255,255,0.6);
+      padding: 8px 15px;
+      border-radius: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .search-input {
+      padding: 6px 12px;
+      width: 180px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-family: "SimSun", serif;
+      font-size: 14px;
+      background: #fff9f0;
+    }
+    .search-button {
+      padding: 6px 14px;
+      background-color: #c53030;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-family: "SimSun", serif;
+    }
+    .time-slider {
+      width: 180px;
+      accent-color: #c53030;
+    }
+
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 30px;
+      justify-content: center;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 20px 30px;
+    }
+    .panel {
+      width: 100%;
+      max-width: 650px;
+      height: 560px;
+      border-radius: 8px;
+      background: #ffffff;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #eeece6;
+    }
+    #knowledge-graph, #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .legend {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 15px;
+      font-size: 13px;
+      color: #4a5568;
+      font-family: "Microsoft YaHei", sans-serif;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-color {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid #ddd;
+    }
+
+    .tooltip {
+      position: absolute;
+      padding: 10px 14px;
+      background: #fdfdfd;
+      color: #2d3748;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #c53030;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: "SimSun", serif;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      max-width: 220px;
+      z-index: 1000;
+    }
+    .tooltip strong {
+      color: #0a0a0a;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .tooltip .quote {
+      font-style: italic;
+      color: #c53030;
+      margin-top: 6px;
+      font-size: 12px;
+    }
+
+    /* ========== 全文弹窗 ========== */
+    #fulltext-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.6);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+    }
+    #fulltext-content {
+      width: 90%;
+      max-width: 800px;
+      max-height: 85vh;
+      background: #fdfaf6;
+      border: 1px solid #e0dcd5;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      overflow: auto;
+      padding: 25px;
+      font-size: 16px;
+      line-height: 1.8;
+      position: relative;
+    }
+    #fulltext-title {
+      text-align: center;
+      font-size: 22px;
+      margin-bottom: 20px;
+      color: #0a0a0a;
+      border-bottom: 1px dashed #ccc;
+      padding-bottom: 10px;
+    }
+    #close-modal {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      font-size: 24px;
+      color: #c53030;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 6px !important;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.15) !important;
+      border: 1px solid #f0ebe5;
+    }
+    .leaflet-popup-content {
+      margin: 10px 14px !important;
+      font-size: 13px !important;
+      font-family: "SimSun", serif !important;
+      color: #2d3748;
+    }
+    .leaflet-popup-tip-container {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 鲁迅头像 -->
+  <div id="lu-xun-portrait">
+    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Lu_Xun_1925.jpg/330px-Lu_Xun_1925.jpg" alt="鲁迅">
+  </div>
+
+  <canvas id="particles"></canvas>
+
+  <h1>鲁迅知识图谱 · 墨痕与足迹（1881–1936）</h1>
+  <p class="subtitle">拖拽节点 · 探索思想脉络 · 追溯时空轨迹 · 感受文人风骨</p>
+
+  <div class="controls">
+    <div class="control-group">
+      <input type="text" id="search-input" placeholder="输入关键词..." class="search-input">
+      <button onclick="searchNode()" class="search-button">搜</button>
+    </div>
+    <div class="control-group">
+      <label for="timeline">年份：</label>
+      <input type="range" id="timeline" min="1881" max="1936" value="1936" class="time-slider" oninput="updateTimeline(this.value)">
+      <span id="timeline-value">1936</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="panel">
+      <div id="knowledge-graph"></div>
+    </div>
+    <div class="panel">
+      <div id="map"></div>
+    </div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <!-- 全文弹窗 -->
+  <div id="fulltext-modal">
+    <div id="fulltext-content">
+      <button id="close-modal">&times;</button>
+      <div id="fulltext-title"></div>
+      <div id="fulltext-body"></div>
+    </div>
+  </div>
+
+  <!-- 使用本地 D3 和 Leaflet -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="leaflet.js"></script>
+
+  <script>
+    // 关闭弹窗
+    document.getElementById('close-modal').addEventListener('click', () => {
+      document.getElementById('fulltext-modal').style.display = 'none';
+    });
+
+    (function() {
+      const canvas = document.getElementById('particles');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      });
+
+      const particles = [];
+      const count = Math.min(80, Math.floor(window.innerWidth / 15));
+
+      class Particle {
+        constructor() {
+          this.x = Math.random() * canvas.width;
+          this.y = Math.random() * canvas.height;
+          this.size = Math.random() * 2 + 0.5;
+          this.speedX = (Math.random() - 0.5) * 0.3;
+          this.speedY = (Math.random() - 0.5) * 0.3;
+        }
+        update() {
+          this.x += this.speedX;
+          this.y += this.speedY;
+          if (this.x > canvas.width || this.x < 0) this.speedX *= -1;
+          if (this.y > canvas.height || this.y < 0) this.speedY *= -1;
+        }
+        draw() {
+          ctx.fillStyle = 'rgba(74, 85, 104, 0.15)';
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      for (let i = 0; i < count; i++) {
+        particles.push(new Particle());
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let p of particles) {
+          p.update();
+          p.draw();
+        }
+        requestAnimationFrame(animate);
+      }
+      animate();
+    })();
+
+    let allNodes = [];
+    let allLinks = [];
+    let nodeElements = null;
+    let linkElements = null;
+    let markers = [];
+    let polylines = [];
+
+    const colorMap = {
+      "人物": "#4a5568",
+      "作品": "#c53030",
+      "地点": "#2b6cb0",
+      "组织": "#dd6b20",
+      "事件": "#2f855a",
+      "思想": "#805ad5",
+      "出版社": "#d53f8c"
+    };
+
+    const linkColorMap = {
+      "创作": "#c53030",
+      "地点关系": "#2b6cb0",
+      "体现思想": "#805ad5",
+      "社会关系": "#4a5568",
+      "出版": "#d53f8c"
+    };
+
+    const luXunRoute = [
+      { name: "绍兴", lat: 30.0119, lon: 120.5833, year: 1881 },
+      { name: "南京", lat: 32.0617, lon: 118.7778, year: 1898 },
+      { name: "仙台", lat: 38.2682, lon: 140.8694, year: 1904 },
+      { name: "北京", lat: 39.9042, lon: 116.4074, year: 1912 },
+      { name: "厦门", lat: 24.4798, lon: 118.0894, year: 1926 },
+      { name: "广州", lat: 23.1291, lon: 113.2644, year: 1927 },
+      { name: "上海", lat: 31.2304, lon: 121.4737, year: 1927 }
+    ];
+
+    const map = L.map('map').setView([35, 110], 4);
+    L.tileLayer('https://webst01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}', {
+      attribution: '© 高德地图'
+    }).addTo(map);
+
+    const customIcon = L.divIcon({
+      html: `<div style="
+        width:28px;height:28px;
+        background:#c53030;
+        color:white;
+        border-radius:4px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        font-size:12px;
+        font-family:'SimSun';
+        box-shadow:0 2px 5px rgba(0,0,0,0.2);
+        transform: rotate(-5deg);
+      ">📍</div>`,
+      iconSize: [28, 28],
+      className: ''
+    });
+
+    const tooltip = d3.select("body").append("div").attr("class", "tooltip");
+
+    d3.json("graph-data.json").then(data => {
+      allNodes = data.nodes.map(d => ({
+        ...d,
+        year: d.year != null ? parseInt(d.year) : (d.published ? parseInt(d.published) : 1881)
+      }));
+      allLinks = data.links;
+
+      initKnowledgeGraph();
+      renderLegend();
+      updateTimeline(1936);
+    });
+
+    function initKnowledgeGraph() {
+      const svg = d3.select("#knowledge-graph")
+        .append("svg")
+        .attr("width", "100%")
+        .attr("height", "100%");
+
+      const g = svg.append("g");
+      const width = svg.node().getBoundingClientRect().width;
+      const height = svg.node().getBoundingClientRect().height;
+
+      const simulation = d3.forceSimulation(allNodes)
+        .force("link", d3.forceLink(allLinks).id(d => d.id).distance(70))
+        .force("charge", d3.forceManyBody().strength(-250))
+        .force("center", d3.forceCenter(width / 2, height / 2))
+        .force("collision", d3.forceCollide().radius(22));
+
+      linkElements = g.append("g")
+        .selectAll("line")
+        .data(allLinks)
+        .enter().append("line")
+        .attr("class", "link")
+        .attr("stroke", d => linkColorMap[d.type] || "#999")
+        .attr("stroke-width", 1.2)
+        .attr("stroke-opacity", 0.5)
+        .attr("stroke-dasharray", d => d.type === "思想" ? "4,3" : "none");
+
+      nodeElements = g.append("g")
+        .selectAll("circle")
+        .data(allNodes)
+        .enter().append("circle")
+        .attr("r", d => d.type === "作品" ? 11 : 9)
+        .attr("fill", d => colorMap[d.type] || "#666")
+        .attr("stroke", "#fff")
+        .attr("stroke-width", 1.2)
+        .on("mouseover", (event, d) => {
+          let content = `<strong>${d.id}</strong><br>${d.details || ''}`;
+          if (d.quote) content += `<div class="quote">“${d.quote}”</div>`;
+          tooltip.transition().duration(150).style("opacity", 1);
+          tooltip.html(content)
+            .style("left", (event.pageX + 12) + "px")
+            .style("top", (event.pageY - 12) + "px");
+
+          if (linkElements) {
+            linkElements.style("stroke-opacity", l =>
+              l.source === d || l.target === d ? 1 : 0.1
+            ).attr("stroke-width", l =>
+              l.source === d || l.target === d ? 2 : 1
+            );
+          }
+        })
+        .on("mousemove", (event) => {
+          tooltip.style("left", (event.pageX + 12) + "px")
+            .style("top", (event.pageY - 12) + "px");
+        })
+        .on("mouseout", () => {
+          tooltip.transition().duration(150).style("opacity", 0);
+          if (linkElements) {
+            linkElements.style("stroke-opacity", 0.5).attr("stroke-width", 1.2);
+          }
+        })
+        .on("click", (event, d) => {
+          if (d.lat && d.lon) {
+            map.setView([d.lat, d.lon], 8);
+          }
+          // 如果是作品，且有全文，则弹出
+          if (d.type === "作品" && (d.fullText || d.image)) {
+            showFullText(d);
+          }
+        })
+        .call(d3.drag()
+          .on("start", (event, d) => {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+          })
+          .on("drag", (event, d) => {
+            d.fx = event.x;
+            d.fy = event.y;
+          })
+          .on("end", (event, d) => {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+          }));
+
+      simulation.on("tick", () => {
+        if (linkElements) {
+          linkElements
+            .attr("x1", d => d.source.x)
+            .attr("y1", d => d.source.y)
+            .attr("x2", d => d.target.x)
+            .attr("y2", d => d.target.y);
+        }
+        if (nodeElements) {
+          nodeElements
+            .attr("cx", d => d.x)
+            .attr("cy", d => d.y);
+        }
+      });
+    }
+
+    function showFullText(node) {
+      const modal = document.getElementById('fulltext-modal');
+      const titleEl = document.getElementById('fulltext-title');
+      const bodyEl = document.getElementById('fulltext-body');
+
+      titleEl.textContent = node.id;
+      
+      let content = '';
+      if (node.fullText) {
+        content = `<pre style="white-space: pre-wrap; font-family: inherit;">${node.fullText}</pre>`;
+      } else if (node.image) {
+        content = `<img src="${node.image}" alt="${node.id}" style="max-width:100%; height:auto; display:block; margin:0 auto;">`;
+      } else {
+        content = '<p style="text-align:center; color:#777;">暂未收录全文或插图</p>';
+      }
+
+      bodyEl.innerHTML = content;
+      modal.style.display = 'flex';
+    }
+
+    function renderLegend() {
+      const legendContainer = d3.select("#legend");
+      Object.entries(colorMap).forEach(([type, color]) => {
+        const item = legendContainer.append("div").attr("class", "legend-item");
+        item.append("div")
+          .attr("class", "legend-color")
+          .style("background-color", color);
+        item.append("span").text(type);
+      });
+    }
+
+    function updateTimeline(year) {
+      if (!nodeElements || !linkElements) return;
+
+      const y = parseInt(year);
+      document.getElementById('timeline-value').textContent = year;
+
+      markers.forEach(m => map.removeLayer(m));
+      polylines.forEach(p => map.removeLayer(p));
+      markers = []; polylines = [];
+
+      const visibleNodes = allNodes.filter(d => d.year <= y);
+      const nodeIdSet = new Set(visibleNodes.map(d => d.id));
+
+      nodeElements.attr("display", d => d.year <= y ? "block" : "none");
+      linkElements.attr("display", d =>
+        nodeIdSet.has(d.source.id) && nodeIdSet.has(d.target.id) ? "block" : "none"
+      );
+
+      visibleNodes.forEach(node => {
+        if (node.lat != null && node.lon != null) {
+          const marker = L.marker([parseFloat(node.lat), parseFloat(node.lon)], { icon: customIcon })
+            .bindPopup(`<b>${node.id}</b><br>${node.details || ''}${node.quote ? `<br><em>“${node.quote}”</em>` : ''}`);
+          marker.addTo(map);
+          markers.push(marker);
+        }
+      });
+
+      const routePoints = luXunRoute
+        .filter(p => p.year <= y)
+        .map(p => [p.lat, p.lon]);
+
+      if (routePoints.length > 1) {
+        const polyline = L.polyline(routePoints, {
+          color: '#c53030',
+          weight: 2.5,
+          opacity: 0.8,
+          dashArray: '6, 4'
+        }).addTo(map);
+        polylines.push(polyline);
+      }
+    }
+
+    function searchNode() {
+      if (!nodeElements) return;
+
+      const term = document.getElementById('search-input').value.trim().toLowerCase();
+      nodeElements.attr("fill", function(d) {
+        if (term && d.id.toLowerCase().includes(term)) {
+          d3.select(this).raise();
+          return "#e53e3e";
+        } else {
+          return colorMap[d.type] || "#666";
+        }
+      });
+    }
+  </script>
+</body>
+</html>
